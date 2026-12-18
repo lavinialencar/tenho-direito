@@ -11,13 +11,13 @@ try {
   setEnvironment("testnet");
   const wasmComponent = await loadWasmComponent();
   marca(`wasm carregado em ${Math.round(performance.now() - t0)} ms`);
-  const trustAnchor = await resolveTrustAnchor("testnet", { baseUrl: location.origin }); // manifesto assinado: o SDK confere a assinatura
+  const trustAnchor = await resolveTrustAnchor("testnet", { baseUrl: location.origin + "/t3n" }); // manifesto assinado: o SDK confere a assinatura
   marca("âncora de confiança resolvida");
   // Chave descartável gerada aqui mesmo: nada sensível entra na página.
   const bytes = crypto.getRandomValues(new Uint8Array(32));
   const chave = "0x" + [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
   const address = eth_get_address(chave);
-  const t3n = new T3nClient({ baseUrl: location.origin, trustAnchor, wasmComponent, handlers: { EthSign: metamask_sign(address, undefined, chave) } });
+  const t3n = new T3nClient({ baseUrl: location.origin + "/t3n", trustAnchor, wasmComponent, handlers: { EthSign: metamask_sign(address, undefined, chave) } });
   await t3n.handshake();
   marca("aperto de mão com o enclave ok");
   const did = await t3n.authenticate(createEthAuthInput(address));

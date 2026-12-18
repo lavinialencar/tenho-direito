@@ -1,0 +1,43 @@
+# Porteiro do "Tenho direito?": põe na organização do Acervo quem criou o cofre e dá o crédito.
+# Acordado pelo site logo depois do cadastro (workflow_dispatch) e, de garantia, a cada 10 minutos.
+name: porteiro
+
+on:
+  workflow_dispatch:
+    inputs:
+      did:
+        description: "DID que acabou de criar o perfil (opcional)"
+        required: false
+        default: ""
+  schedule:
+    - cron: "*/10 * * * *"
+
+concurrency:
+  group: porteiro
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  liberar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: adaptador
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: adaptador/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npx tsx porteiro.ts
+        env:
+          T3N_ADMIN_KEY: ${{ secrets.T3N_ADMIN_KEY }}
+          T3N_ORG_DID: ${{ vars.T3N_ORG_DID }}
+          PEDIDO_DID: ${{ inputs.did }}
+          CREDITO: "400"
+          LIMITE_DIA: "40"

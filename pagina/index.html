@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tenho direito? Bolsa Família, BPC e Tarifa Social | Acervo</title>
+<meta name="description" content="Responda 6 perguntas e veja na hora se a sua casa pode ter Bolsa Família, BPC, Tarifa Social de energia e outros benefícios federais. A conta é feita no seu celular.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Rubik:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./estilo.css">
+<script>window.TENHO_DIREITO = { t3n: true, prefixo: "/t3n", orgDid: "did:t3n:494fe7d3bb5ef5e84d4a7d07ba5af6c7576c2d2b", agenteDid: "did:t3n:37ede489ce4ce265d500083cb791e082cba40b5b", contrato: "z:0ebb6f21ba7240d8d503d3ab1fcaead6da63a4ce:tenho-direito" };</script>
+<script type="module" src="./app.js"></script>
+</head>
+<body>
+<header class="topo"><a class="marca" href="https://acervodocs.com/"><span class="bloco">a<i></i></span>acervo</a></header>
+<main>
+  <section class="abertura">
+    <p class="rotulo">Benefícios federais</p>
+    <h1>Tenho direito?</h1>
+    <p class="lead">Responda 6 perguntas e veja na hora se a sua casa pode ter Bolsa Família, BPC, Tarifa Social de energia e Cadastro Único. A conta é feita aqui, no seu celular. Nada do que você responde sai daqui.</p>
+  </section>
+
+  <form id="perguntas" novalidate>
+    <p id="erro" class="erro" hidden></p>
+    <button id="ver" class="principal" type="submit">Ver o resultado</button>
+  </form>
+
+  <section id="resultado" hidden>
+    <h2>O que as regras dizem pra sua casa</h2>
+    <p class="aviso">Estimativa pelas regras da lei. Quem decide é o órgão do benefício, olhando o seu cadastro.</p>
+    <div id="cards" class="cards"></div>
+
+    <section id="cofre" class="cofre" hidden>
+      <p class="rotulo">Opcional</p>
+      <h2>Guardar num cofre e deixar o Acervo conferir por você</h2>
+      <p>As respostas vão cifradas pra um cofre da Terminal 3. Nem o Acervo consegue ler. O agente do Acervo só recebe o sim, o talvez ou o não, e você apaga tudo quando quiser.</p>
+      <ol class="como">
+        <li>Seu e-mail, pra receber um código. <b>O código chega em inglês e vale 1 minuto.</b></li>
+        <li>Nome e sobrenome, que o cofre exige.</li>
+        <li>Uns 2 minutos pra o cofre ficar pronto.</li>
+      </ol>
+
+      <form id="form-email" class="passo" data-passo="email">
+        <div id="passo-email">
+          <label for="email">Seu e-mail</label>
+          <input id="email" type="email" autocomplete="email" required>
+          <button class="secundario" type="submit">Mandar o código</button>
+        </div>
+      </form>
+      <form id="form-codigo" class="passo">
+        <div id="passo-codigo" hidden>
+          <label for="codigo">Código de 6 números</label>
+          <input id="codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required>
+          <button class="secundario" type="submit">Confirmar</button>
+        </div>
+      </form>
+      <form id="form-nome" class="passo">
+        <div id="passo-nome" hidden>
+          <label for="nome">Nome</label>
+          <input id="nome" autocomplete="given-name" required>
+          <label for="sobrenome">Sobrenome</label>
+          <input id="sobrenome" autocomplete="family-name" required>
+          <button class="secundario" type="submit">Criar o cofre</button>
+        </div>
+      </form>
+      <div id="passo-preparando" hidden><span class="girando" aria-hidden="true"></span></div>
+      <div id="passo-pronto" hidden>
+        <h3>O que o agente do Acervo conferiu no cofre</h3>
+        <div id="cards-agente" class="cards"></div>
+        <button id="esquecer" class="secundario" type="button">Apagar minhas respostas do cofre</button>
+      </div>
+      <p id="cofre-status" class="status" role="status" aria-live="polite"></p>
+    </section>
+  </section>
+</main>
+<footer class="rodape"><p>Regras conferidas na lei. Salário mínimo de 2026: R$ 1.621. <a href="https://acervodocs.com/">acervodocs.com</a></p></footer>
+</body>
+</html>
