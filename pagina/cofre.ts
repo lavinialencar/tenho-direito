@@ -13,6 +13,10 @@ type Config = {
   prefixo: string; orgDid: string; agenteDid: string; contrato: string;
   respostas: () => unknown;
   mostrar: (lista: unknown[], alvo: HTMLElement) => void;
+  // a página desenha a espera: cada etapa real do cofre avisa quando começa, termina ou falha (1 a 5)
+  etapa?: (n: number, estado: "agora" | "feito" | "erro") => void;
+  // o código vale 1 minuto (regra do servidor da Terminal 3, o SDK não deixa mudar): a página mostra o relógio
+  codigo?: (fase: "enviado" | "venceu" | "errado") => void;
 };
 
 export function iniciar(cfg: Config) {
@@ -20,7 +24,8 @@ export function iniciar(cfg: Config) {
   const BASE = location.origin + cfg.prefixo;
   const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
   const etapas = ["cf-email", "cf-codigo", "cf-nome", "cf-preparando", "cf-pronto"];
-  const irPara = (id: string) => { for (const e of etapas) $(e).hidden = e !== id; };
+  const irPara = (...ids: string[]) => { for (const e of etapas) $(e).hidden = !ids.includes(e); };
+  const etapa = (n: number, estado: "agora" | "feito" | "erro") => cfg.etapa?.(n, estado);
   const status = (t: string, erro = false) => { const s = $("cf-status"); s.textContent = t; s.classList.toggle("erro", erro); };
 
   let cliente: T3nClient | null = null;
@@ -34,6 +39,7 @@ export function iniciar(cfg: Config) {
 
   async function enviarEmail(email: string) {
     status("Abrindo uma conexão segura com o cofre...");
+    let pediuCodigo = false;
     try {
       const [wasmComponent, trustAnchor] = await Promise.all([loadWasmComponent(), resolveTrustAnchor("testnet", { baseUrl: BASE })]);
       cliente = new T3nClient({ baseUrl: BASE, trustAnchor, wasmComponent });
@@ -42,9 +48,13 @@ export function iniciar(cfg: Config) {
         email,
         getOtpCode: () => new Promise<string>((ok) => {
           entregarCodigo = ok;
+          pediuCodigo = true;
+          const campo = $<HTMLInputElement>("cf-codigo-c");
+          campo.value = "";
           irPara("cf-codigo");
-          status("Mandamos o código. Ele chega em inglês e vale só 1 minuto.");
-          $<HTMLInputElement>("cf-codigo-c").focus();
+          status("");
+          cfg.codigo?.("enviado");
+          campo.focus();
         }),
       }));
       did = String(r?.value ?? r);
@@ -52,8 +62,16 @@ export function iniciar(cfg: Config) {
       status("E-mail confirmado.");
       $<HTMLInputElement>("cf-nome-c").focus();
     } catch (e) {
-      irPara("cf-email");
-      status(/expired/i.test(String(e)) ? "O código venceu (vale 1 minuto). Peça outro." : "Não deu pra entrar agora. Tente de novo em instantes.", true);
+      // depois que o código saiu, a pessoa fica na tela do código e pede outro sem digitar o e-mail de novo
+      if (pediuCodigo) {
+        irPara("cf-codigo");
+        const venceu = /expired/i.test(String(e));
+        cfg.codigo?.(venceu ? "venceu" : "errado");
+        status(venceu ? "O código venceu. Peça outro: ele vai pro mesmo e-mail." : "Esse código não passou. Peça outro: ele vai pro mesmo e-mail.", true);
+      } else {
+        irPara("cf-email");
+        status("Não deu pra entrar agora. Tente de novo em instantes.", true);
+      }
     }
   }
 
@@ -72,11 +90,14 @@ export function iniciar(cfg: Config) {
     const sobrenome = $<HTMLInputElement>("cf-sobrenome-c").value.trim();
     const respostas = cfg.respostas();
     if (!nome || !sobrenome || !respostas || !cliente) return;
+    let n = 2;
     try {
-      status("Criando o seu cofre...");
-      await cliente.submitUserInput({ profile: { first_name: nome, last_name: sobrenome, country_of_residence: "BR" }, organisationDid: cfg.orgDid.replace("did:t3n:", "") } as any);
+      // a espera mostra o trabalho de verdade, etapa por etapa (a 1, e-mail confirmado, já está feita)
       irPara("cf-preparando");
-      status("Preparando o seu cofre. Leva de 30 segundos a 2 minutos, pode deixar a página aberta.");
+      status("");
+      etapa(1, "feito"); etapa(2, "agora");
+      await cliente.submitUserInput({ profile: { first_name: nome, last_name: sobrenome, country_of_residence: "BR" }, organisationDid: cfg.orgDid.replace("did:t3n:", "") } as any);
+      etapa(2, "feito"); etapa(n = 3, "agora");
       // acorda o porteiro (GitHub Actions), que põe a pessoa na organização do Acervo e dá o crédito
       await fetch("/api/tenho-direito/acordar", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ did }) }).catch(() => {});
       const t0 = Date.now();
@@ -86,20 +107,23 @@ export function iniciar(cfg: Config) {
       while (Number((await cliente.getBalance() as any).available ?? 0) <= 0) {
         const passou = Date.now() - t0;
         if (passou > 20 * 60_000) throw new Error("demorou");
-        if (!avisou && passou > 2 * 60_000) { avisou = true; status("Está demorando mais que o normal, até uns 15 minutos. Pode deixar a página aberta: o cofre fica pronto sozinho."); }
+        if (!avisou && passou > 2 * 60_000) { avisou = true; status("Está demorando mais que o normal, até uns 15 minutos. Pode deixar a página aberta: o cofre termina sozinho."); }
         await esperar(6000);
       }
-      status("Guardando as respostas no cofre...");
+      status("");
+      etapa(3, "feito"); etapa(n = 4, "agora");
       await chamar("guardar", respostas);
-      status("Liberando o agente do Acervo pra conferir (só sim, talvez ou não)...");
+      etapa(4, "feito"); etapa(n = 5, "agora");
       await cliente.updateMemberDelegation(fanOutGrant({ grantee: cfg.agenteDid, contract_id: cfg.contrato, scopes: [], allowed_hosts: [] } as any, ["conferir"]) as any);
       const r = await fetch("/api/tenho-direito/explicar", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ did }) }).then((x) => x.json());
       if (!r.ok) throw new Error(r.erro);
+      etapa(5, "feito");
       cfg.mostrar(r.resultados, $("cf-lista"));
-      irPara("cf-pronto");
+      irPara("cf-preparando", "cf-pronto");
       status("Pronto. O agente conferiu sem ver nenhuma resposta sua.");
     } catch {
-      irPara("cf-nome");
+      etapa(n, "erro");
+      irPara("cf-preparando", "cf-nome");
       status("Algo falhou no cofre. O resultado lá em cima continua valendo. Tente de novo mais tarde.", true);
     }
   });
