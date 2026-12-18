@@ -18,7 +18,9 @@ setEnvironment("testnet");
 const wasmComponent = await loadWasmComponent();
 const chave = readFileSync(`${pasta}/api-key`, "utf8").trim();
 const address = eth_get_address(chave);
+const BASE = process.env.T3N_BASE; // opcional: passar pelo repetidor
 const t3n = new T3nClient({
+  ...(BASE ? { baseUrl: BASE } : {}),
   trustAnchor: await resolveTrustAnchor("testnet"),
   wasmComponent,
   handlers: { EthSign: metamask_sign(address, undefined, chave) },
@@ -47,7 +49,8 @@ if (process.argv.includes("--registrar")) {
 }
 
 if (process.argv.includes("--testar")) {
-  const versao = await getContractVersion(getNodeUrl(), contrato);
+  const antes = BigInt((await t3n.getBalance() as any).available);
+  const versao = await getContractVersion(BASE ?? getNodeUrl(), contrato);
   const chamar = (function_name: string, input?: unknown) =>
     t3n.executeAndDecode({ contract_id: contrato, contract_version: versao, function_name, input });
   const respostas = { renda_casa_centavos: 60000, pessoas: 3, idade: 32, deficiencia: false, cadunico: "nao", bpc_na_casa: false };
@@ -56,4 +59,6 @@ if (process.argv.includes("--testar")) {
   const c = (await chamar("conferir", {})) as { resultados: Array<{ id: string; resultado: string }>; custom: unknown };
   console.log("conferir:", c.resultados.map((x) => `${x.id}=${x.resultado}`).join(" "), JSON.stringify(c.custom));
   console.log("esquecer:", JSON.stringify(await chamar("esquecer", {})));
+  const depois = BigInt((await t3n.getBalance() as any).available);
+  console.log(`custo das 3 chamadas: ${antes - depois} unidades base (${Number(antes - depois) / 1e6} créditos)`);
 }
