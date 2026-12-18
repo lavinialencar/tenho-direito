@@ -1,0 +1,112 @@
+{
+  "versao": "2026-12-18",
+  "aviso": "Estimativa pelas regras da lei. Quem decide é o órgão do benefício, olhando o seu cadastro.",
+  "salario_minimo": {
+    "centavos": 162100,
+    "fonte": {
+      "nome": "Decreto 12.797/2025 (salário mínimo de 2026)",
+      "url": "https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2025/decreto/d12797.htm",
+      "consultadoEm": "2026-12-18"
+    }
+  },
+  "perguntas": [
+    { "id": "renda_casa_centavos", "tipo": "dinheiro", "texto": "Quanto a casa toda ganha por mês, somando todo mundo?", "ajuda": "Salário, bico, pensão, aposentadoria e BPC entram. Bolsa Família e auxílio que acaba logo não entram." },
+    { "id": "pessoas", "tipo": "inteiro", "min": 1, "max": 30, "texto": "Quantas pessoas moram na casa e dividem a renda ou as despesas?" },
+    { "id": "idade", "tipo": "inteiro", "min": 0, "max": 120, "texto": "Qual a sua idade?" },
+    { "id": "deficiencia", "tipo": "sim_nao", "texto": "Você tem deficiência ou um problema de saúde que dura 2 anos ou mais e dificulta o dia a dia?", "ajuda": "Autismo conta como deficiência." },
+    { "id": "cadunico", "tipo": "opcao", "opcoes": ["sim", "nao", "nao_sei"], "texto": "A família está no Cadastro Único?" },
+    { "id": "bpc_na_casa", "tipo": "sim_nao", "texto": "Alguém da casa recebe o BPC?" }
+  ],
+  "beneficios": [
+    {
+      "id": "cadunico",
+      "nome": "Cadastro Único",
+      "guia": "https://acervodocs.com/guias/cadastro-unico-como-fazer",
+      "fonte": { "nome": "Decreto 11.016/2022", "url": "https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2022/decreto/d11016.htm", "consultadoEm": "2026-11-29" },
+      "requisitos": [
+        { "qualquer": [
+          { "campo": "cadunico", "op": "==", "valor": "sim" },
+          { "campo": "renda_por_pessoa", "op": "<=", "sm_milesimos": 500 }
+        ], "falha": "A renda por pessoa passa de meio salário mínimo." }
+      ],
+      "pendencias": [],
+      "talvez_se": [
+        { "todos": [{ "campo": "renda_por_pessoa", "op": ">", "sm_milesimos": 500 }], "texto": "Com renda maior, a família só entra quando um programa social exige o cadastro." }
+      ],
+      "sim": "A família pode se inscrever de graça, na prefeitura ou no CRAS. Ele é a porta de entrada do Bolsa Família, do BPC e da Tarifa Social."
+    },
+    {
+      "id": "bolsa_familia",
+      "nome": "Bolsa Família",
+      "guia": "https://acervodocs.com/guias/bolsa-familia-quem-tem-direito",
+      "fonte": { "nome": "Lei 14.601/2023, art. 5º", "url": "https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2023/lei/l14601.htm", "consultadoEm": "2026-11-29" },
+      "requisitos": [
+        { "campo": "renda_por_pessoa", "op": "<=", "centavos": 21800, "falha": "A renda por pessoa passa de R$ 218, o limite da lei." }
+      ],
+      "pendencias": [
+        { "campo": "cadunico", "op": "==", "valor": "sim", "texto": "Falta estar no Cadastro Único. Sem ele, o Bolsa Família não chega." }
+      ],
+      "talvez_se": [],
+      "sim": "Pela renda, a família está dentro do limite. A entrada também depende do orçamento do programa e da sua cidade."
+    },
+    {
+      "id": "bpc",
+      "nome": "BPC (Benefício de Prestação Continuada)",
+      "guia": "https://acervodocs.com/guias/bpc-loas-quem-tem-direito",
+      "fonte": { "nome": "Lei 8.742/1993 (LOAS), art. 20", "url": "https://www.planalto.gov.br/ccivil_03/leis/l8742.htm", "consultadoEm": "2026-11-29" },
+      "requisitos": [
+        { "qualquer": [
+          { "campo": "idade", "op": ">=", "valor": 65 },
+          { "campo": "deficiencia", "op": "==", "valor": true }
+        ], "falha": "O BPC é pra quem tem 65 anos ou mais, ou pra pessoa com deficiência." },
+        { "campo": "renda_por_pessoa", "op": "<=", "sm_milesimos": 250, "falha": "A renda por pessoa passa de 1/4 do salário mínimo." }
+      ],
+      "pendencias": [
+        { "campo": "cadunico", "op": "==", "valor": "sim", "texto": "Falta o Cadastro Único, atualizado há menos de 2 anos e com o CPF de todos. Ele é exigido antes do pedido." }
+      ],
+      "talvez_se": [
+        { "todos": [
+          { "campo": "deficiencia", "op": "==", "valor": true },
+          { "campo": "renda_por_pessoa", "op": ">", "sm_milesimos": 250 },
+          { "campo": "renda_por_pessoa", "op": "<=", "sm_milesimos": 500 }
+        ], "texto": "A lei deixa ampliar o limite até meio salário mínimo pelo grau da deficiência e pelos gastos com saúde. Vale pedir e deixar o INSS avaliar." }
+      ],
+      "sim": "Pela idade ou deficiência e pela renda, você está dentro da regra. Não precisa ter contribuído pro INSS."
+    },
+    {
+      "id": "tarifa_social",
+      "nome": "Tarifa Social de Energia",
+      "guia": "https://acervodocs.com/guias/corte-de-energia-falta-de-pagamento",
+      "fonte": { "nome": "Lei 12.212/2010, com a redação da Lei 15.235/2025", "url": "https://www.planalto.gov.br/ccivil_03/_ato2007-2010/2010/lei/l12212.htm", "consultadoEm": "2026-11-29" },
+      "requisitos": [
+        { "qualquer": [
+          { "campo": "renda_por_pessoa", "op": "<=", "sm_milesimos": 500 },
+          { "campo": "bpc_na_casa", "op": "==", "valor": true }
+        ], "falha": "A renda por pessoa passa de meio salário mínimo e ninguém da casa recebe BPC." }
+      ],
+      "pendencias": [
+        { "qualquer": [
+          { "campo": "cadunico", "op": "==", "valor": "sim" },
+          { "campo": "bpc_na_casa", "op": "==", "valor": true }
+        ], "texto": "Falta o Cadastro Único. A inclusão na Tarifa Social é automática a partir dele." }
+      ],
+      "talvez_se": [],
+      "sim": "A conta de luz tem 100% de desconto no consumo até 80 kWh por mês, numa casa por família."
+    },
+    {
+      "id": "isencao_cde",
+      "nome": "Desconto parcial na conta de luz (isenção da CDE)",
+      "guia": "https://acervodocs.com/guias/corte-de-energia-falta-de-pagamento",
+      "fonte": { "nome": "Lei 12.212/2010, com a redação da Lei 15.235/2025", "url": "https://www.planalto.gov.br/ccivil_03/_ato2007-2010/2010/lei/l12212.htm", "consultadoEm": "2026-11-29" },
+      "requisitos": [
+        { "campo": "renda_por_pessoa", "op": ">", "sm_milesimos": 500, "falha": "Com renda por pessoa até meio salário mínimo, o que vale é a Tarifa Social, que dá mais desconto." },
+        { "campo": "renda_por_pessoa", "op": "<=", "sm_milesimos": 1000, "falha": "A renda por pessoa passa de 1 salário mínimo." }
+      ],
+      "pendencias": [
+        { "campo": "cadunico", "op": "==", "valor": "sim", "texto": "Falta o Cadastro Único." }
+      ],
+      "talvez_se": [],
+      "sim": "Desde 01/01/2026, a casa fica isenta das quotas da CDE no consumo até 120 kWh por mês."
+    }
+  ]
+}

@@ -1,0 +1,52 @@
+[
+  {
+    "nome": "mãe sozinha com 2 filhos, R$ 600 por mês, no CadÚnico",
+    "respostas": { "renda_casa_centavos": 60000, "pessoas": 3, "idade": 32, "deficiencia": false, "cadunico": "sim", "bpc_na_casa": false },
+    "esperado": { "cadunico": "sim", "bolsa_familia": "sim", "bpc": "nao", "tarifa_social": "sim", "isencao_cde": "nao" }
+  },
+  {
+    "nome": "mesma família, fora do CadÚnico",
+    "respostas": { "renda_casa_centavos": 60000, "pessoas": 3, "idade": 32, "deficiencia": false, "cadunico": "nao", "bpc_na_casa": false },
+    "esperado": { "cadunico": "sim", "bolsa_familia": "talvez", "bpc": "nao", "tarifa_social": "talvez", "isencao_cde": "nao" }
+  },
+  {
+    "nome": "limite exato do Bolsa Família: R$ 218 por pessoa (R$ 872 pra 4)",
+    "respostas": { "renda_casa_centavos": 87200, "pessoas": 4, "idade": 40, "deficiencia": false, "cadunico": "sim", "bpc_na_casa": false },
+    "esperado": { "cadunico": "sim", "bolsa_familia": "sim", "bpc": "nao", "tarifa_social": "sim", "isencao_cde": "nao" }
+  },
+  {
+    "nome": "um centavo acima do limite do Bolsa Família",
+    "respostas": { "renda_casa_centavos": 87201, "pessoas": 4, "idade": 40, "deficiencia": false, "cadunico": "sim", "bpc_na_casa": false },
+    "esperado": { "cadunico": "sim", "bolsa_familia": "nao", "bpc": "nao", "tarifa_social": "sim", "isencao_cde": "nao" }
+  },
+  {
+    "nome": "idosa de 68 anos morando sozinha, sem renda, CadÚnico não sabe",
+    "respostas": { "renda_casa_centavos": 0, "pessoas": 1, "idade": 68, "deficiencia": false, "cadunico": "nao_sei", "bpc_na_casa": false },
+    "esperado": { "cadunico": "sim", "bolsa_familia": "talvez", "bpc": "talvez", "tarifa_social": "talvez", "isencao_cde": "nao" }
+  },
+  {
+    "nome": "idoso de 70 com R$ 405,25 sozinho: exatamente 1/4 do mínimo",
+    "respostas": { "renda_casa_centavos": 40525, "pessoas": 1, "idade": 70, "deficiencia": false, "cadunico": "sim", "bpc_na_casa": false },
+    "esperado": { "cadunico": "sim", "bolsa_familia": "nao", "bpc": "sim", "tarifa_social": "sim", "isencao_cde": "nao" }
+  },
+  {
+    "nome": "pessoa com deficiência, renda entre 1/4 e 1/2 do mínimo por pessoa",
+    "respostas": { "renda_casa_centavos": 120000, "pessoas": 2, "idade": 25, "deficiencia": true, "cadunico": "sim", "bpc_na_casa": false },
+    "esperado": { "cadunico": "sim", "bolsa_familia": "nao", "bpc": "talvez", "tarifa_social": "sim", "isencao_cde": "nao" }
+  },
+  {
+    "nome": "casa com BPC e renda de R$ 3.000 pra 2",
+    "respostas": { "renda_casa_centavos": 300000, "pessoas": 2, "idade": 50, "deficiencia": false, "cadunico": "nao", "bpc_na_casa": true },
+    "esperado": { "cadunico": "talvez", "bolsa_familia": "nao", "bpc": "nao", "tarifa_social": "sim", "isencao_cde": "talvez" }
+  },
+  {
+    "nome": "renda de R$ 1.200 por pessoa, no CadÚnico: só o desconto parcial",
+    "respostas": { "renda_casa_centavos": 240000, "pessoas": 2, "idade": 35, "deficiencia": false, "cadunico": "sim", "bpc_na_casa": false },
+    "esperado": { "cadunico": "sim", "bolsa_familia": "nao", "bpc": "nao", "tarifa_social": "nao", "isencao_cde": "sim" }
+  },
+  {
+    "nome": "renda de R$ 2.000 por pessoa, fora do CadÚnico",
+    "respostas": { "renda_casa_centavos": 400000, "pessoas": 2, "idade": 35, "deficiencia": false, "cadunico": "nao", "bpc_na_casa": false },
+    "esperado": { "cadunico": "talvez", "bolsa_familia": "nao", "bpc": "nao", "tarifa_social": "nao", "isencao_cde": "nao" }
+  }
+]

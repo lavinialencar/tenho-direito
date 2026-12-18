@@ -1,0 +1,30 @@
+// Host packages vendored from Terminal-3/trinity release testnet-v1.0.12
+// (via Terminal-3/agent-vault-starter): host:interfaces@2.4.0 and
+// host:tenant@2.0.0, the three imports of the `tenant-base` world.
+package z:tenho-direito@0.1.0;
+
+// tenant-base only: no HTTP, so the household answers can never leave the
+// enclave through this contract.
+world tenho-direito {
+  import host:tenant/tenant-context@2.0.0;
+  import host:interfaces/logging@2.4.0;
+  import host:interfaces/kv-store@2.4.0;
+
+  export contracts;
+}
+
+interface contracts {
+  record generic-input {
+    input:        option<list<u8>>,
+    user-profile: option<list<u8>>,
+    context:      option<list<u8>>,
+  }
+
+  // The person saves their own answers and gets the verdicts back. Refused on a delegated call.
+  guardar:  func(req: generic-input) -> result<list<u8>, string>;
+  // Verdicts for the calling person's saved answers: the person, or an agent they granted.
+  // Returns only yes / maybe / no with reasons; never an answer value.
+  conferir: func(req: generic-input) -> result<list<u8>, string>;
+  // The person deletes their own answers. Refused on a delegated call.
+  esquecer: func(req: generic-input) -> result<list<u8>, string>;
+}
