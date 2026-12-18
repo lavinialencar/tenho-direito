@@ -1,9 +1,13 @@
-// Empacota a página: motor + regras + SDK da Terminal 3 (carregado só quando a pessoa abre o cofre).
+// Empacota o módulo do cofre (cofre.ts + SDK da Terminal 3) pra página do Acervo.
+// Uso: node pagina/build.mjs [pasta do site do Acervo]. Sem pasta, deixa em pagina/dist/.
+// No Acervo, o módulo mora em site/public/tenho-direito/cofre/ e só baixa quando a pessoa pede o código.
 import { build } from "../adaptador/node_modules/esbuild/lib/main.js";
-import { copyFileSync, mkdirSync } from "node:fs";
-mkdirSync("pagina/dist", { recursive: true });
-await build({ entryPoints: ["pagina/app.ts"], bundle: true, splitting: true, format: "esm", platform: "browser", target: "es2022", outdir: "pagina/dist",
-  nodePaths: ["adaptador/node_modules"], external: ["node:*"], minify: true, logLevel: "warning", chunkNames: "t3n-[hash]" });
-copyFileSync("adaptador/node_modules/@terminal3/t3n-sdk/dist/wasm/generated/session.core.wasm", "pagina/dist/session.core.wasm");
-copyFileSync("pagina/index.html", "pagina/dist/index.html");
-copyFileSync("pagina/estilo.css", "pagina/dist/estilo.css");
+import { copyFileSync, mkdirSync, rmSync } from "node:fs";
+import { join } from "node:path";
+const destino = process.argv[2] ? join(process.argv[2], "public/tenho-direito/cofre") : "pagina/dist";
+rmSync(destino, { recursive: true, force: true });
+mkdirSync(destino, { recursive: true });
+await build({ entryPoints: ["pagina/cofre.ts"], bundle: true, format: "esm", platform: "browser", target: "es2022", outfile: join(destino, "cofre.js"),
+  nodePaths: ["adaptador/node_modules"], external: ["node:*"], minify: true, logLevel: "warning", legalComments: "linked" });
+copyFileSync("adaptador/node_modules/@terminal3/t3n-sdk/dist/wasm/generated/session.core.wasm", join(destino, "session.core.wasm"));
+console.log("cofre em", destino);
