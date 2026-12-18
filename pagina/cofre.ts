@@ -80,8 +80,13 @@ export function iniciar(cfg: Config) {
       // acorda o porteiro (GitHub Actions), que põe a pessoa na organização do Acervo e dá o crédito
       await fetch("/api/tenho-direito/acordar", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ did }) }).catch(() => {});
       const t0 = Date.now();
+      // com o porteiro acordado, o crédito chega em 30 s a 2 min; sem ele, o relógio do porteiro (a cada 10 min, e o
+      // GitHub atrasa) resolve sozinho. Depois de 2 min, a página avisa; desiste só depois de 20.
+      let avisou = false;
       while (Number((await cliente.getBalance() as any).available ?? 0) <= 0) {
-        if (Date.now() - t0 > 5 * 60_000) throw new Error("demorou");
+        const passou = Date.now() - t0;
+        if (passou > 20 * 60_000) throw new Error("demorou");
+        if (!avisou && passou > 2 * 60_000) { avisou = true; status("Está demorando mais que o normal, até uns 15 minutos. Pode deixar a página aberta: o cofre fica pronto sozinho."); }
         await esperar(6000);
       }
       status("Guardando as respostas no cofre...");
