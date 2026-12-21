@@ -8,7 +8,7 @@ Demo video (1:54): **https://youtu.be/jol2excyDXQ**
 
 ## Try it in 30 seconds
 
-The page is in Portuguese. Type these answers to see a full result (a family of four earning R$ 800 a month):
+The page is in Portuguese. **https://acervodocs.com/tenho-direito?exemplo** opens with the answers below already filled in and the result on screen. To try it by hand, type these answers (a family of four earning R$ 800 a month):
 
 | # | Question | Answer |
 |---|---|---|
