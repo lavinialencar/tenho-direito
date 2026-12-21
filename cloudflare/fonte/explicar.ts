@@ -8,7 +8,7 @@ export async function explicar(request: Request, env: Record<string, string>) {
   if (!DID.test(did)) return Response.json({ ok: false, erro: "did inválido" }, { status: 400 });
   const base = env.T3N_NODE || "https://cn-api.sg.testnet.t3n.terminal3.io";
   try {
-    const r = (await invoke({ baseUrl: base, apiKey: env.AGENTE_API_KEY, request: { contract_id: env.T3N_CONTRATO, contract_version: env.T3N_CONTRATO_VERSAO || "0.1.0", function_name: "conferir", pii_did: did, input: {} } } as never)) as any;
+    const r = (await invoke({ baseUrl: base, apiKey: env.AGENTE_API_KEY, request: { contract_id: env.T3N_CONTRATO, contract_version: env.T3N_CONTRATO_VERSAO || "0.2.0", function_name: "conferir", pii_did: did, input: {} } } as never)) as any;
     return Response.json({ ok: true, resultados: r.resultados ?? [], regras_versao: r.regras_versao });
   } catch (e) {
     return Response.json({ ok: false, erro: String((e as Error)?.message ?? e).slice(0, 200) }, { status: 502 });

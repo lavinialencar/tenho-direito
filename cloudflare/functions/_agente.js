@@ -188,7 +188,7 @@ async function explicar(request, env) {
   if (!DID.test(did)) return Response.json({ ok: false, erro: "did inv\xE1lido" }, { status: 400 });
   const base = env.T3N_NODE || "https://cn-api.sg.testnet.t3n.terminal3.io";
   try {
-    const r = await invoke({ baseUrl: base, apiKey: env.AGENTE_API_KEY, request: { contract_id: env.T3N_CONTRATO, contract_version: env.T3N_CONTRATO_VERSAO || "0.1.0", function_name: "conferir", pii_did: did, input: {} } });
+    const r = await invoke({ baseUrl: base, apiKey: env.AGENTE_API_KEY, request: { contract_id: env.T3N_CONTRATO, contract_version: env.T3N_CONTRATO_VERSAO || "0.2.0", function_name: "conferir", pii_did: did, input: {} } });
     return Response.json({ ok: true, resultados: r.resultados ?? [], regras_versao: r.regras_versao });
   } catch (e) {
     return Response.json({ ok: false, erro: String(e?.message ?? e).slice(0, 200) }, { status: 502 });

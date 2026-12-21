@@ -3,7 +3,8 @@
 // Terminal 3 mora aqui, neste repositório, e sai do site apagando a pasta public/tenho-direito/cofre/.
 //
 // Caminho da pessoa: e-mail e código (OTP) -> nome e sobrenome (perfil da Terminal 3) -> o porteiro dá o
-// crédito -> guardar as respostas no contrato -> liberar o agente só pra "conferir" -> o agente confere.
+// crédito -> guardar o resultado no contrato -> liberar o agente só pra "conferir" -> o agente lê o resultado.
+// As respostas das 6 perguntas nunca chegam aqui: a página só entrega o resultado (sim, talvez ou não por benefício).
 import {
   T3nClient, setEnvironment, loadWasmComponent, resolveTrustAnchor, createEmailOtpAuthInput,
   getContractVersion, fanOutGrant,
@@ -11,7 +12,7 @@ import {
 
 type Config = {
   prefixo: string; orgDid: string; agenteDid: string; contrato: string;
-  respostas: () => unknown;
+  resultado: () => { regras_versao: string; resultados: Array<{ id: string; resultado: string } & Record<string, unknown>> } | null;
   mostrar: (lista: unknown[], alvo: HTMLElement) => void;
   // a página desenha a espera: cada etapa real do cofre avisa quando começa, termina ou falha (1 a 5)
   etapa?: (n: number, estado: "agora" | "feito" | "erro") => void;
@@ -88,8 +89,8 @@ export function iniciar(cfg: Config) {
     ev.preventDefault();
     const nome = $<HTMLInputElement>("cf-nome-c").value.trim();
     const sobrenome = $<HTMLInputElement>("cf-sobrenome-c").value.trim();
-    const respostas = cfg.respostas();
-    if (!nome || !sobrenome || !respostas || !cliente) return;
+    const resultado = cfg.resultado();
+    if (!nome || !sobrenome || !resultado || !cliente) return;
     let n = 2;
     try {
       // a espera mostra o trabalho de verdade, etapa por etapa (a 1, e-mail confirmado, já está feita)
@@ -112,15 +113,18 @@ export function iniciar(cfg: Config) {
       }
       status("");
       etapa(3, "feito"); etapa(n = 4, "agora");
-      await chamar("guardar", respostas);
+      // só o veredito de cada benefício; o contrato recusa qualquer outro campo
+      await chamar("guardar", { regras_versao: resultado.regras_versao, resultados: resultado.resultados.map(({ id, resultado: v }) => ({ id, resultado: v })) });
       etapa(4, "feito"); etapa(n = 5, "agora");
       await cliente.updateMemberDelegation(fanOutGrant({ grantee: cfg.agenteDid, contract_id: cfg.contrato, scopes: [], allowed_hosts: [] } as any, ["conferir"]) as any);
       const r = await fetch("/api/tenho-direito/explicar", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ did }) }).then((x) => x.json());
       if (!r.ok) throw new Error(r.erro);
       etapa(5, "feito");
-      cfg.mostrar(r.resultados, $("cf-lista"));
+      // o cartão leva o nome e a lei do benefício (da página) e o veredito que o agente leu no cofre
+      const lidos = (r.resultados as Array<{ id: string; resultado: string }>).map((v) => ({ ...(resultado.resultados.find((x) => x.id === v.id) ?? {}), id: v.id, resultado: v.resultado, motivos: [] }));
+      cfg.mostrar(lidos, $("cf-lista"));
       irPara("cf-preparando", "cf-pronto");
-      status("Pronto. O agente conferiu sem ver nenhuma resposta sua.");
+      status("Pronto. O agente leu só o resultado. As suas respostas não saíram do celular.");
     } catch {
       etapa(n, "erro");
       irPara("cf-preparando", "cf-nome");
@@ -132,7 +136,7 @@ export function iniciar(cfg: Config) {
     try {
       await chamar("esquecer", {});
       $("cf-lista").replaceChildren();
-      status("Apagado. O cofre não tem mais nenhuma resposta sua.");
+      status("Apagado. O cofre não guarda mais nada seu.");
     } catch { status("Não consegui apagar agora. Tente de novo.", true); }
   });
 

@@ -31,7 +31,7 @@ if (process.argv.includes("--criar")) {
 if (process.argv.includes("--testar")) {
   const versao = await getContractVersion(getNodeUrl(), contrato);
   const s0 = await saldo();
-  await t3n.executeAndDecode({ contract_id: contrato, contract_version: versao, function_name: "guardar", input: { renda_casa_centavos: 150000, pessoas: 4, idade: 70, deficiencia: false, cadunico: "sim", bpc_na_casa: false } });
+  await t3n.executeAndDecode({ contract_id: contrato, contract_version: versao, function_name: "guardar", input: { regras_versao: "2026-12-18", resultados: [{ id: "cadunico", resultado: "sim" }, { id: "bolsa_familia", resultado: "sim" }, { id: "bpc", resultado: "nao" }, { id: "tarifa_social", resultado: "sim" }, { id: "isencao_cde", resultado: "nao" }] } });
   const s1 = await saldo();
   console.log(`guardar (admin como pessoa): ${(s0 - s1).toFixed(3)} créditos`);
   await t3n.updateMemberDelegation(fanOutGrant<BoundGrant>({ grantee: estado.agenteDid, contract_id: contrato, scopes: [], allowed_hosts: [] }, ["conferir"]));

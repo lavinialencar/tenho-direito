@@ -52,7 +52,7 @@ anota(`perfil, membro e 400 créditos: ok (admin pagou ${(a0 - await cred(admin)
 
 const chamar = (f: string, input: unknown) => pessoa.executeAndDecode({ contract_id: contrato, contract_version: versao, function_name: f, input });
 const p0 = await cred(pessoa); const ad0 = await cred(admin);
-const g = await chamar("guardar", { renda_casa_centavos: 90000, pessoas: 4, idade: 38, deficiencia: false, cadunico: "sim", bpc_na_casa: false }) as any;
+const g = await chamar("guardar", { regras_versao: "2026-12-18", resultados: [{ id: "cadunico", resultado: "sim" }, { id: "bolsa_familia", resultado: "sim" }, { id: "bpc", resultado: "nao" }, { id: "tarifa_social", resultado: "sim" }, { id: "isencao_cde", resultado: "nao" }] }) as any;
 const p1 = await cred(pessoa); const ad1 = await cred(admin);
 anota(`guardar pela pessoa: pessoa pagou ${(p0 - p1).toFixed(3)}, admin mexeu ${(ad0 - ad1).toFixed(3)} | ${g.resultados.map((x: any) => `${x.id}=${x.resultado}`).join(" ")}`);
 await chamar("conferir", {});

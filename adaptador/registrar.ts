@@ -1,5 +1,6 @@
 // Registra o contrato tenho-direito no cofre da Terminal 3 (testnet), cria o mapa
-// privado "respostas" e faz uma chamada de teste como o próprio Acervo.
+// privado "resultados" e faz uma chamada de teste como o próprio Acervo. O mapa "respostas",
+// da versão 0.1.0, passa a apontar pro contrato novo só pra que "esquecer" consiga apagá-lo.
 import { readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import {
@@ -11,8 +12,8 @@ const pasta = `${homedir()}/.config/terminal3`;
 const estado = JSON.parse(readFileSync(`${pasta}/estado.json`, "utf8"));
 const WASM = new URL("../contrato/target/wasm32-wasip2/release/tenho_direito.wasm", import.meta.url);
 const TAIL = "tenho-direito";
-const VERSAO = process.env.VERSAO ?? "0.1.0";
-const MAPA = "respostas";
+const VERSAO = process.env.VERSAO ?? "0.2.0";
+const MAPAS = ["resultados", "respostas"];
 
 setEnvironment("testnet");
 const wasmComponent = await loadWasmComponent();
@@ -38,13 +39,15 @@ if (process.argv.includes("--registrar")) {
   estado.contractIds = { ...(estado.contractIds ?? {}), [VERSAO]: contractId };
   writeFileSync(`${pasta}/estado.json`, JSON.stringify(estado, null, 2), { mode: 0o600 });
   const acl = { writers: { only: [contractId] }, readers: { only: [contractId] } };
-  try {
-    await tenant.maps.create({ tail: MAPA, visibility: "private", ...acl } as never);
-    console.log(`mapa z:…:${MAPA} criado, só o contrato ${contractId} lê e escreve`);
-  } catch (e) {
-    if (!/already.?exists/i.test(String((e as Error).message))) throw e;
-    await tenant.maps.update(MAPA, acl as never);
-    console.log(`mapa ${MAPA} já existia, agora aponta pro contrato ${contractId}`);
+  for (const MAPA of MAPAS) {
+    try {
+      await tenant.maps.create({ tail: MAPA, visibility: "private", ...acl } as never);
+      console.log(`mapa z:…:${MAPA} criado, só o contrato ${contractId} lê e escreve`);
+    } catch (e) {
+      if (!/already.?exists/i.test(String((e as Error).message))) throw e;
+      await tenant.maps.update(MAPA, acl as never);
+      console.log(`mapa ${MAPA} já existia, agora aponta pro contrato ${contractId}`);
+    }
   }
 }
 
@@ -53,8 +56,10 @@ if (process.argv.includes("--testar")) {
   const versao = await getContractVersion(BASE ?? getNodeUrl(), contrato);
   const chamar = (function_name: string, input?: unknown) =>
     t3n.executeAndDecode({ contract_id: contrato, contract_version: versao, function_name, input });
-  const respostas = { renda_casa_centavos: 60000, pessoas: 3, idade: 32, deficiencia: false, cadunico: "nao", bpc_na_casa: false };
-  const g = (await chamar("guardar", respostas)) as { resultados: Array<{ id: string; resultado: string }> };
+  const resultado = { regras_versao: "2026-12-18", resultados: [
+    { id: "cadunico", resultado: "sim" }, { id: "bolsa_familia", resultado: "sim" }, { id: "bpc", resultado: "nao" },
+    { id: "tarifa_social", resultado: "sim" }, { id: "isencao_cde", resultado: "nao" }] };
+  const g = (await chamar("guardar", resultado)) as { resultados: Array<{ id: string; resultado: string }> };
   console.log("guardar:", g.resultados.map((x) => `${x.id}=${x.resultado}`).join(" "));
   const c = (await chamar("conferir", {})) as { resultados: Array<{ id: string; resultado: string }>; custom: unknown };
   console.log("conferir:", c.resultados.map((x) => `${x.id}=${x.resultado}`).join(" "), JSON.stringify(c.custom));

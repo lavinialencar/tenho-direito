@@ -11,6 +11,6 @@ console.log("DID descartável:", String(did).slice(0, 20));
 const contrato = "z:0ebb6f21ba7240d8d503d3ab1fcaead6da63a4ce:tenho-direito";
 const versao = await getContractVersion(getNodeUrl(), contrato);
 try {
-  const r = await t3n.executeAndDecode({ contract_id: contrato, contract_version: versao, function_name: "guardar", input: { renda_casa_centavos: 60000, pessoas: 3, idade: 32, deficiencia: false, cadunico: "nao", bpc_na_casa: false } });
+  const r = await t3n.executeAndDecode({ contract_id: contrato, contract_version: versao, function_name: "guardar", input: { regras_versao: "2026-12-18", resultados: [{ id: "cadunico", resultado: "sim" }, { id: "bolsa_familia", resultado: "sim" }, { id: "bpc", resultado: "nao" }, { id: "tarifa_social", resultado: "sim" }, { id: "isencao_cde", resultado: "nao" }] } });
   console.log("PASSOU:", JSON.stringify(r).slice(0, 200));
 } catch (e) { console.log("ERRO:", String((e as Error).message).slice(0, 500)); }

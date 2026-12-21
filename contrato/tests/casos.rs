@@ -1,26 +1,12 @@
-//! The same cases the TypeScript engine runs (`regras/casos.json`): both
-//! engines must give identical verdicts for every benefit.
+//! The contract only ever holds a verdict per benefit. These tests prove it
+//! refuses answers, refuses agents writing or deleting, and keeps no value
+//! from the six questions.
 
-use std::collections::BTreeMap;
+use tenho_direito::logic::{self, Erro};
 
-use serde_json::Value;
-use tenho_direito::logic::{self, Erro, Respostas};
-
-const CASOS: &str = include_str!("../../regras/casos.json");
-
-#[test]
-fn casos_compartilhados() {
-    let regras = logic::regras().expect("regras.json parses");
-    let casos: Vec<Value> = serde_json::from_str(CASOS).unwrap();
-    assert!(casos.len() >= 10);
-    for caso in casos {
-        let r: Respostas = serde_json::from_value(caso["respostas"].clone()).unwrap();
-        let obtido: BTreeMap<String, String> =
-            logic::avaliar(&regras, &r).unwrap().into_iter().map(|a| (a.id, a.resultado.to_string())).collect();
-        let esperado: BTreeMap<String, String> = serde_json::from_value(caso["esperado"].clone()).unwrap();
-        assert_eq!(obtido, esperado, "caso: {}", caso["nome"]);
-    }
-}
+const OK: &str = r#"{"regras_versao":"2026-12-18","resultados":[
+  {"id":"cadunico","resultado":"sim"},{"id":"bolsa_familia","resultado":"sim"},{"id":"bpc","resultado":"nao"},
+  {"id":"tarifa_social","resultado":"sim"},{"id":"isencao_cde","resultado":"nao"}]}"#;
 
 #[test]
 fn agente_nao_guarda_nem_apaga() {
@@ -31,26 +17,43 @@ fn agente_nao_guarda_nem_apaga() {
 }
 
 #[test]
-fn respostas_invalidas() {
-    let ok = r#"{"renda_casa_centavos":60000,"pessoas":3,"idade":32,"deficiencia":false,"cadunico":"sim","bpc_na_casa":false}"#;
-    assert!(logic::parse_respostas(ok.as_bytes()).is_ok());
-    for ruim in [
-        r#"{"renda_casa_centavos":60000,"pessoas":0,"idade":32,"deficiencia":false,"cadunico":"sim","bpc_na_casa":false}"#,
-        r#"{"renda_casa_centavos":-1,"pessoas":3,"idade":32,"deficiencia":false,"cadunico":"sim","bpc_na_casa":false}"#,
-        r#"{"renda_casa_centavos":60000,"pessoas":3,"idade":32,"deficiencia":false,"cadunico":"talvez","bpc_na_casa":false}"#,
-        r#"{"renda_casa_centavos":60000,"pessoas":3,"idade":32,"deficiencia":false,"cadunico":"sim","bpc_na_casa":false,"cpf":"1"}"#,
-    ] {
-        assert!(logic::parse_respostas(ruim.as_bytes()).is_err(), "{ruim}");
+fn aceita_so_um_veredito_por_beneficio() {
+    let regras = logic::regras().unwrap();
+    assert!(logic::parse_resultado(&regras, OK.as_bytes()).is_ok());
+    let faltando = OK.replace(r#",{"id":"isencao_cde","resultado":"nao"}"#, "");
+    let repetido = OK.replace(r#"{"id":"isencao_cde""#, r#"{"id":"bpc""#);
+    let desconhecido = OK.replace("isencao_cde", "aposentadoria");
+    let valor_livre = OK.replace(r#""resultado":"nao"}]"#, r#""resultado":"renda 800"}]"#);
+    let versao_livre = OK.replace("2026-12-18", "renda de 800 reais");
+    for ruim in [faltando, repetido, desconhecido, valor_livre, versao_livre] {
+        assert!(logic::parse_resultado(&regras, ruim.as_bytes()).is_err(), "{ruim}");
     }
 }
 
 #[test]
-fn resultado_nao_devolve_valor_da_resposta() {
+fn recusa_qualquer_resposta() {
     let regras = logic::regras().unwrap();
-    let r: Respostas = serde_json::from_str(
-        r#"{"renda_casa_centavos":123457,"pessoas":3,"idade":47,"deficiencia":false,"cadunico":"sim","bpc_na_casa":false}"#,
-    )
-    .unwrap();
-    let saida = serde_json::to_string(&logic::avaliar(&regras, &r).unwrap()).unwrap();
-    assert!(!saida.contains("123457") && !saida.contains("1234,57") && !saida.contains("47"));
+    // the 0.1.0 input: the six answers themselves
+    let respostas = r#"{"renda_casa_centavos":80000,"pessoas":4,"idade":34,"deficiencia":false,"cadunico":"sim","bpc_na_casa":false}"#;
+    assert!(logic::parse_resultado(&regras, respostas.as_bytes()).is_err());
+    // a verdict with an answer smuggled next to it
+    let colado = OK.replace(r#""regras_versao""#, r#""renda_casa_centavos":80000,"regras_versao""#);
+    assert!(logic::parse_resultado(&regras, colado.as_bytes()).is_err());
+    let no_item = OK.replace(r#"{"id":"bpc","resultado":"nao"}"#, r#"{"id":"bpc","resultado":"nao","idade":34}"#);
+    assert!(logic::parse_resultado(&regras, no_item.as_bytes()).is_err());
+}
+
+#[test]
+fn o_que_fica_guardado_so_tem_veredito() {
+    let regras = logic::regras().unwrap();
+    let r = logic::parse_resultado(&regras, OK.as_bytes()).unwrap();
+    let guardado = serde_json::to_value(&r).unwrap();
+    let mut chaves: Vec<String> = guardado.as_object().unwrap().keys().cloned().collect();
+    chaves.sort();
+    assert_eq!(chaves, ["regras_versao", "resultados"]);
+    for item in guardado["resultados"].as_array().unwrap() {
+        let mut k: Vec<&String> = item.as_object().unwrap().keys().collect();
+        k.sort();
+        assert_eq!(k, ["id", "resultado"]);
+    }
 }

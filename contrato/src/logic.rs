@@ -1,8 +1,8 @@
-//! Pure logic: parse the household answers and evaluate them against the
-//! benefit rules in `regras/regras.json` (the same file the Acervo app uses).
+//! Pure logic: validate the result the person's phone computed and decide who
+//! may store, read or delete it. The contract never sees an answer: the six
+//! questions are evaluated on the device (`motor/motor.ts`), and only the
+//! verdict per benefit (sim / talvez / nao) comes here.
 //! Nothing here touches the host, so it all runs under `cargo test`.
-//! Money is always whole centavos: no fractions, so this engine and the
-//! TypeScript one (`motor/motor.ts`) give identical answers.
 
 use alloc::format;
 use alloc::string::{String, ToString};
@@ -12,30 +12,26 @@ use core::fmt;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-pub const MAP_TAIL: &str = "respostas";
+/// Map that holds the result per person.
+pub const MAP_TAIL: &str = "resultados";
+/// Map where version 0.1.0 kept the answers. `esquecer` also clears it.
+pub const MAP_ANTIGO: &str = "respostas";
 
-/// The single source of the rules, compiled into the contract.
+/// The rules file, compiled in only to know the benefit ids and the version.
 pub const REGRAS_JSON: &str = include_str!("../../regras/regras.json");
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct Respostas {
-    pub renda_casa_centavos: i64,
-    pub pessoas: i64,
-    pub idade: i64,
-    pub deficiencia: bool,
-    pub cadunico: String,
-    pub bpc_na_casa: bool,
+pub struct Veredito {
+    pub id: String,
+    pub resultado: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct Avaliacao {
-    pub id: String,
-    pub nome: String,
-    pub resultado: &'static str,
-    pub motivos: Vec<String>,
-    pub guia: String,
-    pub fonte: Value,
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Resultado {
+    pub regras_versao: String,
+    pub resultados: Vec<Veredito>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -43,8 +39,8 @@ pub enum Erro {
     SemUsuario,
     AgenteNaoPode,
     EntradaInvalida(String),
-    SemRespostas,
-    RespostasCorrompidas,
+    SemResultado,
+    ResultadoCorrompido,
     RegrasInvalidas(String),
 }
 
@@ -54,8 +50,8 @@ impl fmt::Display for Erro {
             Self::SemUsuario => f.write_str("no calling user: call this contract through an authenticated T3N session"),
             Self::AgenteNaoPode => f.write_str("only the person can do this for themselves; an agent cannot"),
             Self::EntradaInvalida(e) => write!(f, "invalid input: {e}"),
-            Self::SemRespostas => f.write_str("no answers saved for this person"),
-            Self::RespostasCorrompidas => f.write_str("saved answers could not be read"),
+            Self::SemResultado => f.write_str("no result saved for this person"),
+            Self::ResultadoCorrompido => f.write_str("saved result could not be read"),
             Self::RegrasInvalidas(e) => write!(f, "invalid rules: {e}"),
         }
     }
@@ -80,148 +76,55 @@ pub fn chave(did: &[u8]) -> Vec<u8> {
     hex::encode(did).into_bytes()
 }
 
-pub fn validar(r: &Respostas) -> Result<(), Erro> {
-    let bad = |why: &str| Err(Erro::EntradaInvalida(why.to_string()));
-    if !(0..=10_000_000_000).contains(&r.renda_casa_centavos) {
-        return bad("renda_casa_centavos out of range");
-    }
-    if !(1..=30).contains(&r.pessoas) {
-        return bad("pessoas must be 1..=30");
-    }
-    if !(0..=120).contains(&r.idade) {
-        return bad("idade must be 0..=120");
-    }
-    if !matches!(r.cadunico.as_str(), "sim" | "nao" | "nao_sei") {
-        return bad("cadunico must be sim, nao or nao_sei");
-    }
-    Ok(())
-}
-
-pub fn parse_respostas(bytes: &[u8]) -> Result<Respostas, Erro> {
-    // serde's message can quote the offending value, so it is not passed on.
-    let r: Respostas = serde_json::from_slice(bytes)
-        .map_err(|e| Erro::EntradaInvalida(format!("not a set of answers (line {}, column {})", e.line(), e.column())))?;
-    validar(&r)?;
-    Ok(r)
-}
-
 pub fn regras() -> Result<Value, Erro> {
     serde_json::from_str(REGRAS_JSON).map_err(|_| Erro::RegrasInvalidas("regras.json does not parse".to_string()))
 }
 
-fn comparar(a: i64, op: &str, b: i64) -> Result<bool, Erro> {
-    Ok(match op {
-        "==" => a == b,
-        "<=" => a <= b,
-        ">=" => a >= b,
-        "<" => a < b,
-        ">" => a > b,
-        _ => return Err(Erro::RegrasInvalidas(format!("unknown op {op}"))),
-    })
+/// The benefit ids, in the order of the rules file.
+pub fn ids(regras: &Value) -> Result<Vec<String>, Erro> {
+    let lista = regras.get("beneficios").and_then(Value::as_array).ok_or_else(|| Erro::RegrasInvalidas("beneficios".to_string()))?;
+    lista
+        .iter()
+        .map(|b| b.get("id").and_then(Value::as_str).map(str::to_string).ok_or_else(|| Erro::RegrasInvalidas("benefit without id".to_string())))
+        .collect()
 }
 
-fn testar(c: &Value, r: &Respostas, sm: i64) -> Result<bool, Erro> {
-    if let Some(lista) = c.get("qualquer").and_then(Value::as_array) {
-        for x in lista {
-            if testar(x, r, sm)? {
-                return Ok(true);
-            }
+/// Exactly one verdict per known benefit, each sim / talvez / nao, and a short
+/// rules version. Anything else (an answer field, an unknown benefit, free
+/// text) is refused, so the map can only ever hold verdicts.
+pub fn validar(regras: &Value, r: &Resultado) -> Result<(), Erro> {
+    let bad = |why: &str| Err(Erro::EntradaInvalida(why.to_string()));
+    let v = &r.regras_versao;
+    if v.is_empty() || v.len() > 16 || !v.bytes().all(|c| c.is_ascii_digit() || c == b'-') {
+        return bad("regras_versao must look like 2026-12-18");
+    }
+    let conhecidos = ids(regras)?;
+    if r.resultados.len() != conhecidos.len() {
+        return bad("one verdict per benefit");
+    }
+    for id in &conhecidos {
+        let n = r.resultados.iter().filter(|x| &x.id == id).count();
+        if n != 1 {
+            return bad("one verdict per benefit");
         }
-        return Ok(false);
     }
-    if let Some(lista) = c.get("todos").and_then(Value::as_array) {
-        for x in lista {
-            if !testar(x, r, sm)? {
-                return Ok(false);
-            }
+    for x in &r.resultados {
+        if !matches!(x.resultado.as_str(), "sim" | "talvez" | "nao") {
+            return bad("resultado must be sim, talvez or nao");
         }
-        return Ok(true);
     }
-    let campo = c.get("campo").and_then(Value::as_str).ok_or_else(|| Erro::RegrasInvalidas("condition without campo".to_string()))?;
-    let op = c.get("op").and_then(Value::as_str).ok_or_else(|| Erro::RegrasInvalidas("condition without op".to_string()))?;
-    if campo == "renda_por_pessoa" {
-        // renda_casa / pessoas  OP  limite   ==>   renda_casa  OP  limite * pessoas (no division)
-        let limite = match c.get("centavos").and_then(Value::as_i64) {
-            Some(v) => v,
-            None => {
-                let mil = c.get("sm_milesimos").and_then(Value::as_i64).ok_or_else(|| Erro::RegrasInvalidas("limit without value".to_string()))?;
-                (sm * mil).div_euclid(1000)
-            }
-        };
-        return comparar(r.renda_casa_centavos, op, limite * r.pessoas);
-    }
-    let valor = c.get("valor").ok_or_else(|| Erro::RegrasInvalidas(format!("{campo} without valor")))?;
-    match campo {
-        "idade" => comparar(r.idade, op, valor.as_i64().ok_or_else(|| Erro::RegrasInvalidas("idade valor".to_string()))?),
-        "pessoas" => comparar(r.pessoas, op, valor.as_i64().ok_or_else(|| Erro::RegrasInvalidas("pessoas valor".to_string()))?),
-        "deficiencia" if op == "==" => Ok(valor.as_bool() == Some(r.deficiencia)),
-        "bpc_na_casa" if op == "==" => Ok(valor.as_bool() == Some(r.bpc_na_casa)),
-        "cadunico" if op == "==" => Ok(valor.as_str() == Some(r.cadunico.as_str())),
-        _ => Err(Erro::RegrasInvalidas(format!("unsupported condition on {campo}"))),
-    }
+    Ok(())
 }
 
-fn texto(c: &Value) -> String {
-    c.get("falha").or_else(|| c.get("texto")).and_then(Value::as_str).unwrap_or("").to_string()
+pub fn parse_resultado(regras: &Value, bytes: &[u8]) -> Result<Resultado, Erro> {
+    // serde's message can quote the offending value, so it is not passed on.
+    let r: Resultado = serde_json::from_slice(bytes)
+        .map_err(|e| Erro::EntradaInvalida(format!("not a result (line {}, column {})", e.line(), e.column())))?;
+    validar(regras, &r)?;
+    Ok(r)
 }
 
-fn lista<'a>(b: &'a Value, k: &str) -> &'a [Value] {
-    b.get(k).and_then(Value::as_array).map(Vec::as_slice).unwrap_or(&[])
-}
-
-fn s(b: &Value, k: &str) -> String {
-    b.get(k).and_then(Value::as_str).unwrap_or("").to_string()
-}
-
-pub fn avaliar(regras: &Value, r: &Respostas) -> Result<Vec<Avaliacao>, Erro> {
-    validar(r)?;
-    let sm = regras
-        .pointer("/salario_minimo/centavos")
-        .and_then(Value::as_i64)
-        .ok_or_else(|| Erro::RegrasInvalidas("salario_minimo".to_string()))?;
-    let beneficios = regras.get("beneficios").and_then(Value::as_array).ok_or_else(|| Erro::RegrasInvalidas("beneficios".to_string()))?;
-    let mut out = Vec::with_capacity(beneficios.len());
-    for b in beneficios {
-        let mut falhas = Vec::new();
-        for c in lista(b, "requisitos") {
-            if !testar(c, r, sm)? {
-                falhas.push(texto(c));
-            }
-        }
-        let mut pendentes = Vec::new();
-        for c in lista(b, "pendencias") {
-            if !testar(c, r, sm)? {
-                pendentes.push(texto(c));
-            }
-        }
-        let (resultado, motivos) = if falhas.is_empty() {
-            if pendentes.is_empty() {
-                ("sim", alloc::vec![s(b, "sim")])
-            } else {
-                ("talvez", pendentes)
-            }
-        } else {
-            let mut talvez = Vec::new();
-            for c in lista(b, "talvez_se") {
-                if testar(c, r, sm)? {
-                    talvez.push(texto(c));
-                }
-            }
-            if talvez.is_empty() {
-                ("nao", falhas)
-            } else {
-                talvez.extend(pendentes);
-                ("talvez", talvez)
-            }
-        };
-        out.push(Avaliacao {
-            id: s(b, "id"),
-            nome: s(b, "nome"),
-            resultado,
-            motivos,
-            guia: s(b, "guia"),
-            fonte: b.get("fonte").cloned().unwrap_or(Value::Null),
-        });
-    }
-    Ok(out)
+/// Counts for the activity-log labels: never which benefit, only how many.
+pub fn contagem(r: &Resultado, valor: &str) -> String {
+    r.resultados.iter().filter(|x| x.resultado == valor).count().to_string()
 }

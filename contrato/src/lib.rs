@@ -1,12 +1,12 @@
-//! `z:<tenant>:tenho-direito`: checks Brazilian social benefit eligibility
-//! inside the T3N enclave. The person saves their household answers (income,
-//! household size, age, disability, Cadastro Único, BPC at home); the contract
-//! evaluates them against `regras/regras.json` and returns yes / maybe / no per
-//! benefit with the reasons and the legal source. An agent the person grants
-//! `conferir` gets the verdicts only, never an answer value.
+//! `z:<tenant>:tenho-direito`: keeps a Brazilian family's benefit result in the
+//! person's T3N vault. The six answers (income, household size, age,
+//! disability, Cadastro Único, BPC at home) are evaluated on the phone and never
+//! leave it; only the verdict per benefit (sim / talvez / nao) is stored here.
+//! An agent the person grants `conferir` can read that verdict and nothing else.
 //!
-//! Map (create it before first use, read/write for this contract only):
-//! - `respostas`: `hex(person DID)` -> the person's answers as JSON.
+//! Maps (create them before first use, read/write for this contract only):
+//! - `resultados`: `hex(person DID)` -> the person's verdicts as JSON.
+//! - `respostas`: left by version 0.1.0, which stored answers; `esquecer` clears it.
 
 extern crate alloc;
 
@@ -20,7 +20,7 @@ mod guest {
 
     use serde_json::json;
 
-    use super::logic::{self, Avaliacao, Erro};
+    use super::logic::{self, Erro, Resultado};
 
     wit_bindgen::generate!({
         world: "tenho-direito",
@@ -32,28 +32,24 @@ mod guest {
     use host::interfaces::{kv_store, logging};
     use host::tenant::tenant_context;
 
-    fn mapa() -> String {
-        format!("z:{}:{}", hex::encode(tenant_context::tenant_did()), logic::MAP_TAIL)
+    fn mapa(tail: &str) -> String {
+        format!("z:{}:{}", hex::encode(tenant_context::tenant_did()), tail)
     }
 
     fn reply(value: serde_json::Value) -> Result<Vec<u8>, String> {
         serde_json::to_vec(&value).map_err(|e| e.to_string())
     }
 
-    fn contagem(av: &[Avaliacao], r: &str) -> String {
-        av.iter().filter(|a| a.resultado == r).count().to_string()
-    }
-
-    fn resposta(av: Vec<Avaliacao>, op: &str, versao: String) -> Result<Vec<u8>, String> {
-        // `custom` becomes labels on this call's activity-log entry: counts only, no answer values.
+    fn resposta(r: &Resultado, op: &str) -> Result<Vec<u8>, String> {
+        // `custom` becomes labels on this call's activity-log entry: counts only.
         let custom = json!({
             "op": op,
-            "regras_versao": versao,
-            "sim": contagem(&av, "sim"),
-            "talvez": contagem(&av, "talvez"),
-            "nao": contagem(&av, "nao"),
+            "regras_versao": r.regras_versao,
+            "sim": logic::contagem(r, "sim"),
+            "talvez": logic::contagem(r, "talvez"),
+            "nao": logic::contagem(r, "nao"),
         });
-        reply(json!({ "resultados": av, "regras_versao": custom["regras_versao"], "custom": custom }))
+        reply(json!({ "resultados": r.resultados, "regras_versao": r.regras_versao, "custom": custom }))
     }
 
     struct Component;
@@ -63,31 +59,29 @@ mod guest {
             let key = logic::self_only_key(tenant_context::calling_user_did().as_deref(), tenant_context::is_delegated())
                 .map_err(|e| e.to_string())?;
             let bytes = req.input.as_deref().ok_or_else(|| Erro::EntradaInvalida("missing input".to_string()).to_string())?;
-            let respostas = logic::parse_respostas(bytes).map_err(|e| e.to_string())?;
             let regras = logic::regras().map_err(|e| e.to_string())?;
-            let av = logic::avaliar(&regras, &respostas).map_err(|e| e.to_string())?;
-            let guardado = serde_json::to_vec(&respostas).map_err(|e| e.to_string())?;
-            kv_store::put(&mapa(), &key, &guardado)?;
-            // Never log a value, only that something happened.
-            logging::info("guardar: answers saved")?;
-            resposta(av, "guardar", regras["versao"].as_str().unwrap_or("").to_string())
+            let r = logic::parse_resultado(&regras, bytes).map_err(|e| e.to_string())?;
+            let guardado = serde_json::to_vec(&r).map_err(|e| e.to_string())?;
+            kv_store::put(&mapa(logic::MAP_TAIL), &key, &guardado)?;
+            logging::info("guardar: result saved")?;
+            resposta(&r, "guardar")
         }
 
         fn conferir(_req: GenericInput) -> Result<Vec<u8>, String> {
             let key = logic::subject_key(tenant_context::calling_user_did().as_deref()).map_err(|e| e.to_string())?;
-            let bytes = kv_store::get(&mapa(), &key)?.ok_or_else(|| Erro::SemRespostas.to_string())?;
-            let respostas: logic::Respostas = serde_json::from_slice(&bytes).map_err(|_| Erro::RespostasCorrompidas.to_string())?;
-            let regras = logic::regras().map_err(|e| e.to_string())?;
-            let av = logic::avaliar(&regras, &respostas).map_err(|e| e.to_string())?;
-            resposta(av, "conferir", regras["versao"].as_str().unwrap_or("").to_string())
+            let bytes = kv_store::get(&mapa(logic::MAP_TAIL), &key)?.ok_or_else(|| Erro::SemResultado.to_string())?;
+            let r: Resultado = serde_json::from_slice(&bytes).map_err(|_| Erro::ResultadoCorrompido.to_string())?;
+            resposta(&r, "conferir")
         }
 
         fn esquecer(_req: GenericInput) -> Result<Vec<u8>, String> {
             let key = logic::self_only_key(tenant_context::calling_user_did().as_deref(), tenant_context::is_delegated())
                 .map_err(|e| e.to_string())?;
-            let apagado = kv_store::delete(&mapa(), &key)?;
-            logging::info("esquecer: answers deleted")?;
-            reply(json!({ "apagado": apagado, "custom": { "op": "esquecer" } }))
+            let apagado = kv_store::delete(&mapa(logic::MAP_TAIL), &key)?;
+            // Whatever 0.1.0 stored for this person goes too. A failure here must not block the main delete.
+            let antigo = kv_store::delete(&mapa(logic::MAP_ANTIGO), &key).unwrap_or(false);
+            logging::info("esquecer: deleted")?;
+            reply(json!({ "apagado": apagado || antigo, "custom": { "op": "esquecer" } }))
         }
     }
 
