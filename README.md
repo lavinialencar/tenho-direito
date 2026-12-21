@@ -4,6 +4,8 @@ Six questions that tell a Brazilian household whether the law's income rules poi
 
 Live at **https://acervodocs.com/tenho-direito**, part of [Acervo](https://acervodocs.com), free guides to adult paperwork in Brazil. No account is needed to get a result. The Terminal 3 vault comes after the result, and only if the person wants it.
 
+Demo video (1:54): **https://youtu.be/jol2excyDXQ**
+
 ## Try it in 30 seconds
 
 The page is in Portuguese. Type these answers to see a full result (a family of four earning R$ 800 a month):
