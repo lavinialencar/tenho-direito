@@ -39,7 +39,7 @@ export function iniciar(cfg: Config) {
   };
 
   async function enviarEmail(email: string) {
-    status("Abrindo uma conexão segura com o cofre...");
+    status("Mandando o código...");
     let pediuCodigo = false;
     try {
       const [wasmComponent, trustAnchor] = await Promise.all([loadWasmComponent(), resolveTrustAnchor("testnet", { baseUrl: BASE })]);
@@ -108,7 +108,7 @@ export function iniciar(cfg: Config) {
       while (Number((await cliente.getBalance() as any).available ?? 0) <= 0) {
         const passou = Date.now() - t0;
         if (passou > 20 * 60_000) throw new Error("demorou");
-        if (!avisou && passou > 2 * 60_000) { avisou = true; status("Está demorando mais que o normal, até uns 15 minutos. Pode deixar a página aberta: o cofre termina sozinho."); }
+        if (!avisou && passou > 2 * 60_000) { avisou = true; status("Está demorando mais que o normal, até uns 15 minutos. Pode deixar a página aberta: termina sozinho."); }
         await esperar(6000);
       }
       status("");
@@ -124,11 +124,11 @@ export function iniciar(cfg: Config) {
       const lidos = (r.resultados as Array<{ id: string; resultado: string }>).map((v) => ({ ...(resultado.resultados.find((x) => x.id === v.id) ?? {}), id: v.id, resultado: v.resultado, motivos: [] }));
       cfg.mostrar(lidos, $("cf-lista"));
       irPara("cf-preparando", "cf-pronto");
-      status("Pronto. O agente leu só o resultado. As suas respostas não saíram do celular.");
+      status("Pronto, o resultado está guardado. As respostas continuam só no seu celular.");
     } catch {
       etapa(n, "erro");
       irPara("cf-preparando", "cf-nome");
-      status("Algo falhou no cofre. O resultado lá em cima continua valendo. Tente de novo mais tarde.", true);
+      status("Não deu pra guardar agora. O resultado lá em cima continua valendo. Tente de novo mais tarde.", true);
     }
   });
 
@@ -136,7 +136,7 @@ export function iniciar(cfg: Config) {
     try {
       await chamar("esquecer", {});
       $("cf-lista").replaceChildren();
-      status("Apagado. O cofre não guarda mais nada seu.");
+      status("Apagado. Não ficou nada guardado.");
     } catch { status("Não consegui apagar agora. Tente de novo.", true); }
   });
 
