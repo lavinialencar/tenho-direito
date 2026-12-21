@@ -3,8 +3,8 @@
 // host:tenant@2.0.0, the three imports of the `tenant-base` world.
 package z:tenho-direito@0.1.0;
 
-// tenant-base only: no HTTP, so the household answers can never leave the
-// enclave through this contract.
+// tenant-base only: no HTTP, so nothing stored here (only the result per
+// benefit) can leave the enclave through this contract.
 world tenho-direito {
   import host:tenant/tenant-context@2.0.0;
   import host:interfaces/logging@2.4.0;

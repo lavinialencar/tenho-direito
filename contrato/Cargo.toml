@@ -3,7 +3,7 @@ name = "tenho-direito"
 version = "0.2.0"
 edition = "2021"
 license = "Apache-2.0"
-description = "T3N tenant contract: checks Brazilian social benefit eligibility inside the enclave. The household answers stay sealed; agents only ever see yes / maybe / no."
+description = "T3N tenant contract: keeps a Brazilian household's benefit result (yes / maybe / no per benefit) in the person's vault. The answers never leave the phone; agents can only read the result."
 
 # cdylib makes the wasm32-wasip2 target emit a WASM component; lib keeps the
 # logic unit-testable natively with `cargo test`.
