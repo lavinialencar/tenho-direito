@@ -4,6 +4,9 @@
 //
 // Caminho da pessoa: e-mail e código (OTP) -> nome e sobrenome (perfil da Terminal 3) -> o porteiro dá o
 // crédito -> guardar o resultado no contrato -> liberar o agente só pra "conferir" -> o agente lê o resultado.
+// A volta (21/12/2026): o mesmo e-mail cai na mesma conta. Depois do código, a pessoa mesma chama "conferir";
+// se tem resultado guardado, ele aparece na hora, sem nome nem espera. "Ver o resultado guardado", no alto da
+// página, abre só essa volta (modo "ver"), sem precisar responder as 6 perguntas.
 // As respostas das 6 perguntas nunca chegam aqui: a página só entrega o resultado (sim, talvez ou não por benefício).
 import {
   T3nClient, setEnvironment, loadWasmComponent, resolveTrustAnchor, createEmailOtpAuthInput,
@@ -14,6 +17,8 @@ type Config = {
   prefixo: string; orgDid: string; agenteDid: string; contrato: string;
   resultado: () => { regras_versao: string; resultados: Array<{ id: string; resultado: string } & Record<string, unknown>> } | null;
   mostrar: (lista: unknown[], alvo: HTMLElement) => void;
+  // "guardar": veio do resultado e quer guardar; "ver": veio do link do alto e só quer ver o que guardou
+  modo?: () => "guardar" | "ver";
   // a página desenha a espera: cada etapa real do cofre avisa quando começa, termina ou falha (1 a 5)
   etapa?: (n: number, estado: "agora" | "feito" | "erro") => void;
   // o código vale 1 minuto (regra do servidor da Terminal 3, o SDK não deixa mudar): a página mostra o relógio
@@ -59,6 +64,16 @@ export function iniciar(cfg: Config) {
         }),
       }));
       did = String(r?.value ?? r);
+      // a volta: se esse e-mail já guardou um resultado, ele aparece agora (quem é novo ainda não tem crédito e cai aqui)
+      status("Procurando o que ficou guardado...");
+      let guardado: Array<{ id: string; resultado: string }> = [];
+      try { guardado = ((await chamar("conferir", {})) as { resultados?: typeof guardado }).resultados ?? []; } catch { /* nada guardado */ }
+      if (guardado.length) { mostrarGuardado(guardado); return; }
+      if (cfg.modo?.() === "ver") {
+        irPara("cf-email");
+        status("Esse e-mail não tem resultado guardado. Responda as 6 perguntas e guarde no fim.", true);
+        return;
+      }
       irPara("cf-nome");
       status("E-mail confirmado.");
       $<HTMLInputElement>("cf-nome-c").focus();
@@ -124,7 +139,8 @@ export function iniciar(cfg: Config) {
       const lidos = (r.resultados as Array<{ id: string; resultado: string }>).map((v) => ({ ...(resultado.resultados.find((x) => x.id === v.id) ?? {}), id: v.id, resultado: v.resultado, motivos: [] }));
       cfg.mostrar(lidos, $("cf-lista"));
       irPara("cf-preparando", "cf-pronto");
-      status("Pronto, o resultado está guardado. As respostas continuam só no seu celular.");
+      $("cf-trocar").hidden = true;
+      status("Pronto, o resultado está guardado. Pra ver de novo, volte nesta página, toque em \"Ver o resultado guardado\" e entre com o mesmo e-mail.");
     } catch {
       etapa(n, "erro");
       irPara("cf-preparando", "cf-nome");
@@ -132,10 +148,33 @@ export function iniciar(cfg: Config) {
     }
   });
 
+  // o que ficou guardado, lido pela própria pessoa. Se ela acabou de ver um resultado diferente, dá pra trocar.
+  function mostrarGuardado(lista: Array<{ id: string; resultado: string }>) {
+    cfg.mostrar(lista.map((v) => ({ id: v.id, resultado: v.resultado, motivos: [] })), $("cf-lista"));
+    irPara("cf-pronto");
+    const agora = cfg.resultado();
+    const outro = !!agora && agora.resultados.some((a) => lista.find((v) => v.id === a.id)?.resultado !== a.resultado);
+    $("cf-trocar").hidden = !outro;
+    status(outro ? "Esse é o resultado que ficou guardado. O de agora, lá em cima, deu diferente." : "Esse é o resultado que ficou guardado nesse e-mail.");
+  }
+
+  $("cf-trocar").addEventListener("click", async () => {
+    const agora = cfg.resultado();
+    if (!agora) return;
+    status("Guardando o resultado de agora...");
+    try {
+      await chamar("guardar", { regras_versao: agora.regras_versao, resultados: agora.resultados.map(({ id, resultado: v }) => ({ id, resultado: v })) });
+      cfg.mostrar(agora.resultados.map((a) => ({ ...a, motivos: [] })), $("cf-lista"));
+      $("cf-trocar").hidden = true;
+      status("Trocado. Agora fica guardado o resultado de agora.");
+    } catch { status("Não consegui trocar agora. Tente de novo.", true); }
+  });
+
   $("cf-esquecer").addEventListener("click", async () => {
     try {
       await chamar("esquecer", {});
       $("cf-lista").replaceChildren();
+      $("cf-trocar").hidden = true;
       status("Apagado. Não ficou nada guardado.");
     } catch { status("Não consegui apagar agora. Tente de novo.", true); }
   });
