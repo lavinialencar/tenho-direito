@@ -21,20 +21,22 @@ Result: 3 benefits say yes (Cadastro Único, Bolsa Família, Tarifa Social), 2 s
 
 ## How it works
 
-1. **The math runs on the device.** Rules, limits and sources live in [`regras/regras.json`](regras/regras.json). The engine ([`motor/motor.ts`](motor/motor.ts)) reads them and never sends an answer anywhere.
-2. **The vault is optional.** After the result, the person can store the answers in a Terminal 3 vault, signing in with an email code. The answers go encrypted into the contract [`contrato/`](contrato/src/lib.rs) (Rust, WASM): `guardar` stores, `conferir` checks, `esquecer` deletes.
-3. **The agent sees verdicts, not data.** The person delegates only `conferir` to the "Acervo explicador" agent. The contract runs the same rules inside the enclave and hands the agent yes, maybe or no for each benefit. Income, age and health answers never reach it.
+1. **The answers never leave the phone.** Rules, limits and sources live in [`regras/regras.json`](regras/regras.json). The engine ([`motor/motor.ts`](motor/motor.ts)) evaluates the six answers in the browser and nothing is sent.
+2. **The vault is optional and keeps only the result.** After the result, the person can store it in a Terminal 3 vault, signing in with an email code. What goes in, encrypted, is one verdict per benefit (sim, talvez or nao) and the rules version. The contract [`contrato/`](contrato/src/lib.rs) (Rust, WASM) refuses anything else: `guardar` stores the result, `conferir` reads it, `esquecer` deletes it, along with anything the earlier version 0.1.0 kept.
+3. **The agent reads the verdict and nothing else.** The person delegates only `conferir` to the "Acervo explicador" agent. Since the vault holds no income, age or health answer, there is none for the agent to see.
 4. **The gatekeeper is free.** [`adaptador/porteiro.ts`](adaptador/porteiro.ts) runs on GitHub Actions ([workflow](.github/workflows/porteiro.yml)). The site wakes it up when someone creates a vault; a schedule set to every 10 minutes is the backup, though GitHub may delay scheduled runs. It adds the new DID to the Acervo organization and gives it credit, so the person never handles a token. Cloudflare's free plan only proxies the node ([`cloudflare/functions/t3n`](cloudflare/functions/t3n)) and calls the agent.
 
 ## Check the privacy claim
 
 | Claim | Where |
 |---|---|
-| The page delegates one function, `conferir`, and nothing else | [`pagina/cofre.ts` line 117](https://github.com/lavinialencar/tenho-direito/blob/1add50c87c59396ababfe4d61418d31d21f28327/pagina/cofre.ts#L117) |
-| The agent's call sends an empty input | [`cloudflare/fonte/explicar.ts` line 11](https://github.com/lavinialencar/tenho-direito/blob/1add50c87c59396ababfe4d61418d31d21f28327/cloudflare/fonte/explicar.ts#L11) |
-| The agent can't store or delete | test `agente_nao_guarda_nem_apaga`, [`contrato/tests/casos.rs` line 26](https://github.com/lavinialencar/tenho-direito/blob/1add50c87c59396ababfe4d61418d31d21f28327/contrato/tests/casos.rs#L26) |
-| A result never carries an answer | test `resultado_nao_devolve_valor_da_resposta`, [line 48](https://github.com/lavinialencar/tenho-direito/blob/1add50c87c59396ababfe4d61418d31d21f28327/contrato/tests/casos.rs#L48) |
-| Engine and contract agree on the same 10 cases | [`regras/casos.json`](regras/casos.json), test `casos_compartilhados` ([line 12](https://github.com/lavinialencar/tenho-direito/blob/1add50c87c59396ababfe4d61418d31d21f28327/contrato/tests/casos.rs#L12)) and [`motor/motor.test.ts`](motor/motor.test.ts) |
+| The vault module sends only the verdict per benefit | [`pagina/cofre.ts` line 117](https://github.com/lavinialencar/tenho-direito/blob/cef1dbb57e56f2dc0c06e489b4b91bf8ba53c3db/pagina/cofre.ts#L117) |
+| The contract refuses the answers, even one field smuggled next to a verdict | test `recusa_qualquer_resposta`, [`contrato/tests/casos.rs` line 34](https://github.com/lavinialencar/tenho-direito/blob/cef1dbb57e56f2dc0c06e489b4b91bf8ba53c3db/contrato/tests/casos.rs#L34) |
+| What is stored holds only benefit ids and verdicts | test `o_que_fica_guardado_so_tem_veredito`, [line 47](https://github.com/lavinialencar/tenho-direito/blob/cef1dbb57e56f2dc0c06e489b4b91bf8ba53c3db/contrato/tests/casos.rs#L47) |
+| One verdict per known benefit, sim, talvez or nao only | test `aceita_so_um_veredito_por_beneficio`, [line 20](https://github.com/lavinialencar/tenho-direito/blob/cef1dbb57e56f2dc0c06e489b4b91bf8ba53c3db/contrato/tests/casos.rs#L20) |
+| The page delegates one function, `conferir`, and nothing else | [`pagina/cofre.ts` line 119](https://github.com/lavinialencar/tenho-direito/blob/cef1dbb57e56f2dc0c06e489b4b91bf8ba53c3db/pagina/cofre.ts#L119) |
+| The agent's call sends an empty input | [`cloudflare/fonte/explicar.ts` line 11](https://github.com/lavinialencar/tenho-direito/blob/cef1dbb57e56f2dc0c06e489b4b91bf8ba53c3db/cloudflare/fonte/explicar.ts#L11) |
+| The agent can't store or delete | test `agente_nao_guarda_nem_apaga`, [line 12](https://github.com/lavinialencar/tenho-direito/blob/cef1dbb57e56f2dc0c06e489b4b91bf8ba53c3db/contrato/tests/casos.rs#L12) |
 
 Run the tests yourself (Node 22.6 or newer, Rust stable):
 
@@ -45,7 +47,7 @@ cd contrato && cargo test              # 4 passed
 
 ## Traction
 
-Counted on 19 Dec 2026, 03:55 UTC. The page goes out to users on 23 Dec 2026, so the outside numbers are still zero.
+Counted on 19 Dec 2026, 03:55 UTC, under contract 0.1.0, which stored the answers. Since 21 Dec, contract 0.2.0 stores only the result. The page goes out to users on 23 Dec 2026, so the outside numbers are still zero.
 
 | Measure | Count | Whose |
 |---|---|---|
@@ -64,9 +66,9 @@ The page works without it. In [Acervo](https://github.com/lavinialencar/acervo),
 
 | Folder | What |
 |---|---|
-| `regras/` | rules, limits and the 10 shared test cases |
+| `regras/` | rules, limits and the 10 test cases of the engine |
 | `motor/` | the on-device engine and its tests |
-| `contrato/` | the T3N contract (guardar, conferir, esquecer) and its tests |
+| `contrato/` | the T3N contract that keeps the result (guardar, conferir, esquecer) and its tests |
 | `adaptador/` | SDK scripts: registration, gatekeeper, agent, test runs |
 | `pagina/` | the vault module Acervo loads on demand |
 | `cloudflare/` | node proxy, gatekeeper wake-up and agent call |
