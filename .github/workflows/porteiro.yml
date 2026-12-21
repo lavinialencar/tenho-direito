@@ -34,6 +34,12 @@ jobs:
           cache: npm
           cache-dependency-path: adaptador/package-lock.json
       - run: npm ci --no-audit --no-fund
+      # quem já recebeu o crédito (sha256 do DID), passado de uma rodada pra outra
+      - uses: actions/cache/restore@v4
+        with:
+          path: adaptador/pagos.txt
+          key: pagos-${{ github.run_id }}
+          restore-keys: pagos-
       - run: npx tsx porteiro.ts
         env:
           T3N_ADMIN_KEY: ${{ secrets.T3N_ADMIN_KEY }}
@@ -41,3 +47,8 @@ jobs:
           PEDIDO_DID: ${{ inputs.did }}
           CREDITO: "400"
           LIMITE_DIA: "40"
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: adaptador/pagos.txt
+          key: pagos-${{ github.run_id }}

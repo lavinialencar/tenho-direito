@@ -1,11 +1,15 @@
-// Porteiro: roda no GitHub Actions (grátis). Acha quem criou perfil apontando pro Acervo
-// e ainda não é membro, põe na organização e dá o crédito do cofre.
+// Porteiro: roda no GitHub Actions (grátis). Acha quem criou perfil apontando pro Acervo,
+// põe na organização (se ainda não entrou sozinho) e dá o crédito do cofre uma vez só.
+// Desde 21/12/2026: o cadastro com a organização já faz a pessoa entrar como membro, então
+// "já é membro" não quer dizer "já recebeu". Quem recebeu fica em pagos.txt (sha256 do DID),
+// guardado no cache do Actions; pagos-inicial.txt tem quem recebeu antes disso.
 // Não recebe dado da pessoa: lê o registro de atividade da própria Terminal 3.
 // O log do GitHub é público, então só sai contagem, nunca DID inteiro.
 //
 // Variáveis: T3N_ADMIN_KEY (segredo), T3N_ORG_DID, CREDITO (padrão 400),
 // LIMITE_DIA (padrão 40), PEDIDO_DID (opcional, vindo do Cloudflare).
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync, existsSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { homedir } from "node:os";
 import {
   T3nClient, SessionOrgDataClient, setEnvironment, loadWasmComponent, resolveTrustAnchor,
@@ -56,7 +60,10 @@ for (const e of linhas) {
 }
 const pedido = process.env.PEDIDO_DID?.trim();
 if (pedido && ehDid(pedido)) candidatos.add(pedido);
-const novos = [...candidatos].filter((d) => ehDid(d) && !membros.has(d));
+const hash = (d: string) => createHash("sha256").update(d).digest("hex");
+const lerLista = (f: string) => existsSync(f) ? readFileSync(f, "utf8").split("\n").map((l) => l.trim()).filter((l) => /^[0-9a-f]{64}$/.test(l)) : [];
+const pagos = new Set<string>([...lerLista("pagos-inicial.txt"), ...lerLista("pagos.txt")]);
+const novos = [...candidatos].filter((d) => ehDid(d) && !pagos.has(hash(d)));
 
 console.log(`membros: ${membros.size - 1} | perfis novos nas 24 h: ${candidatos.size} | a liberar: ${novos.length} | pagos nas 24 h: ${pagosHoje}/${LIMITE_DIA}`);
 
@@ -64,21 +71,26 @@ let feitos = 0;
 for (const did of novos) {
   if (pagosHoje + feitos >= LIMITE_DIA) { console.log("limite do dia atingido, o resto fica pra amanhã"); break; }
   if (SECO) { console.log(`(seco) liberaria ${curto(did)}`); continue; }
-  try {
-    await t3n.addOrganisationMember(orgDid, did);
-  } catch (e) {
-    // Sem perfil ou perfil de outro lugar: não é nosso.
-    console.log(`${curto(did)} recusado na entrada: ${String((e as Error).message).slice(0, 120)}`);
-    continue;
+  const entrouAgora = !membros.has(did);
+  if (entrouAgora) {
+    try {
+      await t3n.addOrganisationMember(orgDid, did);
+    } catch (e) {
+      // Sem perfil ou perfil de outro lugar: não é nosso.
+      console.log(`${curto(did)} recusado na entrada: ${String((e as Error).message).slice(0, 120)}`);
+      continue;
+    }
   }
   try {
     await t3n.fundAgent(did, toBaseUnits(CREDITO), { note: "tenho direito: cofre da pessoa" } as never);
     feitos++;
+    pagos.add(hash(did));
     console.log(`${curto(did)} liberado com ${CREDITO} créditos`);
   } catch (e) {
     // Desfaz a entrada pra próxima rodada tentar de novo.
     console.log(`${curto(did)} entrou mas o crédito falhou, desfazendo: ${String((e as Error).message).slice(0, 120)}`);
-    await t3n.removeOrganisationMember(orgDid, did).catch(() => {});
+    if (entrouAgora) await t3n.removeOrganisationMember(orgDid, did).catch(() => {});
   }
 }
+if (!SECO) writeFileSync("pagos.txt", [...pagos].join("\n") + "\n");
 console.log(`liberados agora: ${feitos}`);
