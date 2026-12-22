@@ -49,6 +49,8 @@ cd contrato && cargo test              # 4 passed
 
 ## Traction
 
+**Live dashboard: [acervodocs.com/tenho-direito/tracao](https://acervodocs.com/tenho-direito/tracao).** After every gatekeeper run, [`adaptador/painel.ts`](adaptador/painel.ts) reads the Terminal 3 activity log as the Acervo admin and writes [`traction.json`](https://github.com/lavinialencar/tenho-direito/blob/painel/traction.json) to the `painel` branch. It holds counts only: outside users and the author's own tests in separate columns, new people per day, and the seq_no and hash of the last log entry read. Credits are estimated from the measured cost per call.
+
 Counted on 19 Dec 2026, 03:55 UTC, under contract 0.1.0, which stored the answers. Since 21 Dec, contract 0.2.0 stores only the result. The page goes out to users on 23 Dec 2026, so the outside numbers are still zero.
 
 | Measure | Count | Whose |
