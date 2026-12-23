@@ -17,7 +17,7 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  contents: write # só pro ramo "painel" (traction.json)
+  contents: read
 
 jobs:
   liberar:
@@ -52,20 +52,3 @@ jobs:
         with:
           path: adaptador/pagos.txt
           key: pagos-${{ github.run_id }}
-      # Painel de tração: só contagem, gravada no ramo "painel" (o main não muda)
-      - run: npx tsx painel.ts "$RUNNER_TEMP/traction.json"
-        if: always()
-        env:
-          T3N_ADMIN_KEY: ${{ secrets.T3N_ADMIN_KEY }}
-          T3N_ORG_DID: ${{ vars.T3N_ORG_DID }}
-      - name: publicar no ramo painel
-        if: always()
-        working-directory: ${{ runner.temp }}
-        run: |
-          [ -s traction.json ] || exit 0
-          rm -rf pub && mkdir pub && cd pub
-          git init -q -b painel
-          cp ../traction.json .
-          printf '# painel\n\nGravado pelo workflow porteiro a cada rodada. Só contagem lida do registro de atividade da Terminal 3; nenhum DID inteiro.\n' > README.md
-          git add . && git -c user.name=porteiro -c user.email=porteiro@users.noreply.github.com commit -qm "painel: $(date -u +%FT%TZ)"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" painel

@@ -1,0 +1,46 @@
+# Painel de tração: conta o registro da Terminal 3 e grava traction.json no ramo "painel" (o main não muda).
+# Roda depois do porteiro, separado dele: quando alguém acabou de criar a conta, espera uns 3 minutos,
+# porque o resultado só é guardado depois que o crédito chega. A espera aqui não atrasa o crédito de ninguém.
+name: painel
+
+on:
+  workflow_run:
+    workflows: [porteiro]
+    types: [completed]
+  workflow_dispatch:
+
+concurrency:
+  group: painel
+  cancel-in-progress: false
+
+permissions:
+  contents: write # só pro ramo "painel"
+
+jobs:
+  contar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - if: github.event.workflow_run.event == 'workflow_dispatch'
+        run: sleep 200
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: adaptador/package-lock.json
+      - run: npm ci --no-audit --no-fund
+        working-directory: adaptador
+      - run: npx tsx painel.ts "$RUNNER_TEMP/traction.json"
+        working-directory: adaptador
+        env:
+          T3N_ADMIN_KEY: ${{ secrets.T3N_ADMIN_KEY }}
+      - name: publicar no ramo painel
+        working-directory: ${{ runner.temp }}
+        run: |
+          rm -rf pub && mkdir pub && cd pub
+          git init -q -b painel
+          cp ../traction.json .
+          printf '# painel\n\nGravado pelo workflow painel depois de cada rodada do porteiro. Só contagem lida do registro de atividade da Terminal 3; nenhum DID inteiro.\n' > README.md
+          git add . && git -c user.name=porteiro -c user.email=porteiro@users.noreply.github.com commit -qm "painel: $(date -u +%FT%TZ)"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" painel

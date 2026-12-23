@@ -1,4 +1,4 @@
-// Painel de tração: roda logo depois do porteiro, no GitHub Actions.
+// Painel de tração: roda no GitHub Actions depois do porteiro (workflow painel).
 // Lê o registro de atividade da Terminal 3 como admin do Acervo e grava traction.json,
 // que a página acervodocs.com/tenho-direito/tracao mostra. Só sai contagem: nenhum DID
 // inteiro, nenhum dado da pessoa. Os DIDs da autora (testes dela) ficam numa linha à parte,
