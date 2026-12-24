@@ -51,16 +51,19 @@ cd contrato && cargo test              # 4 passed
 
 **Live dashboard: [acervodocs.com/tenho-direito/tracao](https://acervodocs.com/tenho-direito/tracao).** After every gatekeeper run, [`adaptador/painel.ts`](adaptador/painel.ts) reads the Terminal 3 activity log as the Acervo admin and writes [`traction.json`](https://github.com/lavinialencar/tenho-direito/blob/painel/traction.json) to the `painel` branch. It holds counts only: outside users and the author's own tests in separate columns, new people per day, and the seq_no and hash of the last log entry read. Credits are estimated from the measured cost per call.
 
-Counted on 19 Dec 2026, 03:55 UTC, under contract 0.1.0, which stored the answers. Since 21 Dec, contract 0.2.0 stores only the result. The page goes out to users on 23 Dec 2026, so the outside numbers are still zero.
+Counted on 24 Dec 2026, 02:48 UTC, from the log since 18 Dec 2026:
 
-| Measure | Count | Whose |
+| Measure | Outside users | Author's own tests |
 |---|---|---|
-| Vaults admitted to the Acervo organization | 1 | the author's own, from the first real run on 18 Dec |
-| Vaults from outside users | 0 | |
-| Agent `conferir` calls seen by the organization | 4 | all on the author's test data |
-| Agent `guardar` attempts denied by the network | 1 | the author's test of the delegation limit |
+| People who saved a result | 0 | 1 |
+| Results saved | 0 | 1 |
+| Results read back by the person | 0 | 1 |
+| Checks by Acervo's agent | 0 | 1 |
+| Credits, estimated | 0 | 395 |
 
-Anyone can check the vault count: every [gatekeeper run](https://github.com/lavinialencar/tenho-direito/actions/workflows/porteiro.yml) prints a `membros: N` line (members besides the admin) and never a full DID. This table will be updated with the real numbers on 24 Dec 2026.
+No outside user has saved a result yet. The dashboard shows the current count.
+
+Anyone can check the vault count: every [gatekeeper run](https://github.com/lavinialencar/tenho-direito/actions/workflows/porteiro.yml) prints a `membros: N` line (members besides the admin) and never a full DID.
 
 ## Removing Terminal 3
 
@@ -78,7 +81,7 @@ The page works without it. In [Acervo](https://github.com/lavinialencar/acervo),
 | `cloudflare/` | node proxy, gatekeeper wake-up and agent call |
 | `navegador/` | a browser test page for the SDK handshake through the same-origin proxy |
 | `porteiro/` | an experiment running the SDK inside a Cloudflare Worker (static WASM); the live gatekeeper is `adaptador/porteiro.ts` |
-| `.github/workflows/` | the gatekeeper schedule |
+| `.github/workflows/` | the gatekeeper and the traction dashboard |
 
 ## Who built it
 
