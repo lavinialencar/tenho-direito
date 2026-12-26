@@ -1,0 +1,31 @@
+{
+  "atualizado": "2026-12-26T15:15:37.629Z",
+  "fonte": "Terminal 3 testnet, registro de atividade lido pelo admin da organização Acervo",
+  "contrato": "tenho-direito 0.2.0",
+  "desde": "2026-12-18",
+  "fora": {
+    "pessoas": 0,
+    "guardar": 0,
+    "conferir": 0,
+    "agente": 0,
+    "creditos_estimados": 0
+  },
+  "autora": {
+    "pessoas": 1,
+    "guardar": 1,
+    "conferir": 1,
+    "agente": 1,
+    "creditos_estimados": 395
+  },
+  "novas_por_dia": {},
+  "ultima_linha": {
+    "seq_no": 629711,
+    "hash": "f14c78eaf4c9e7518714205b2b1927b9b9c9490aa780c66f553aeeb866a73a81",
+    "em": "2026-12-26T15:14:55.289Z"
+  },
+  "custo_por_chamada": {
+    "guardar": 90.8,
+    "conferir": 57,
+    "member-delegation-update": 190.5
+  }
+}
